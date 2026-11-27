@@ -8,6 +8,7 @@ include <css>
 include <resolve>
 include <layout>
 include <render>
+include <widgets>
 include <app>
 include <shell>
 
