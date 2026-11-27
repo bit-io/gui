@@ -78,17 +78,48 @@ fun box_w_of(e: Element) -> Float [
 ]
 
 !! Rozmiar naturalny (shrink) elementu przy dostepnej szerokosci `max_w` (0 = bez ograniczenia), BEZ marginesow.
-fun size_of(e: Element, max_w: Float) -> Size [
+!! Cache rozmiarow na czas jednego przebiegu layoutu. Klucz: id elementu + max_w (zaokraglone do 1/8 px).
+!! Bez cache'a size_of przeliczal calosc poddrzewa przy kazdym wywolaniu z place() -> koszt rosl z glebokoscia.
+!! Zalozenie: id elementow po resolve_el sa unikalne (tak samo jak dla hover/focus/scroll). Pusty id = bez cache.
+fun size_key(id: Str, mw: Float) -> Str [
+    end id + "|" + (((mw * 8.0) as Int) as Str)
+]
+
+fun size_of(e: Element, max_w: Float, cc: Dict<Str, Float>) -> Size [
+    if e.id == "" [
+        end size_raw(e, max_w, cc)
+    ]
+    let kk = size_key(e.id, max_w)
+    match cc.fetch(kk + "w") [
+        Some(cw) -> [
+            match cc.fetch(kk + "h") [
+                Some(ch) -> [
+                    end Size(cw, ch)
+                ]
+                None -> [
+                ]
+            ]
+        ]
+        None -> [
+        ]
+    ]
+    let r = size_raw(e, max_w, cc)
+    cc.insert(kk + "w", r.w)
+    cc.insert(kk + "h", r.h)
+    end r
+]
+
+fun size_raw(e: Element, max_w: Float, cc: Dict<Str, Float>) -> Size [
     let w = 0.0
     let h = 0.0
     let inner_max = 0.0
     if max_w > 0.0 [
-        inner_max = fmax(1.0, max_w - pad_w(e.clone()))
+        inner_max = fmax(1.0, max_w - pad_w(e))
     ]
     if e.kind == "text" [
-        let lines = text_lines(e.text.clone(), e.clone(), inner_max)
-        w = max_line_w(lines.clone(), e.clone())
-        h = (lines.len() as Float) * el_line_h(e.clone())
+        let lines = text_lines(e.text, e, inner_max)
+        w = max_line_w(lines, e)
+        h = (lines.len() as Float) * el_line_h(e)
     ]
     if e.kind == "icon" [
         w = e.st.size
@@ -107,7 +138,7 @@ fun size_of(e: Element, max_w: Float) -> Size [
         ]
         w = nw
         if e.st.w.kind == 1 [
-            w = fmax(0.0, e.st.w.v - pad_w(e.clone()))
+            w = fmax(0.0, e.st.w.v - pad_w(e))
         ] else [
             if inner_max > 0.0 and (e.st.w.kind == 2 or w > inner_max or w == 0.0) [
                 w = inner_max
@@ -120,12 +151,12 @@ fun size_of(e: Element, max_w: Float) -> Size [
     ]
     if e.kind == "button" [
         if e.kids.len() > 0 [
-            let k = size_of(e.kids[0].clone(), inner_max)
+            let k = size_of(e.kids[0].clone(), inner_max, cc)
             w = k.w
             h = k.h
         ] else [
-            w = el_text_w(e.text.clone(), e.clone())
-            h = el_line_h(e.clone())
+            w = el_text_w(e.text, e)
+            h = el_line_h(e)
             if e.text2 != "" [
                 w = w + e.st.size + 8.0
             ]
@@ -136,16 +167,16 @@ fun size_of(e: Element, max_w: Float) -> Size [
         ]
     ]
     if e.kind == "text_input" [
-        w = fmax(180.0, el_text_w(e.text.clone(), e.clone()) + 24.0)
-        h = el_line_h(e.clone())
+        w = fmax(180.0, el_text_w(e.text, e) + 24.0)
+        h = el_line_h(e)
     ]
     if e.kind == "checkbox" or e.kind == "radio" or e.kind == "toggler" [
-        let bw = box_w_of(e.clone())
+        let bw = box_w_of(e)
         w = bw
         if e.text != "" [
-            w = bw + e.st.gap + el_text_w(e.text.clone(), e.clone())
+            w = bw + e.st.gap + el_text_w(e.text, e)
         ]
-        h = fmax(bw, el_line_h(e.clone()))
+        h = fmax(bw, el_line_h(e))
     ]
     if e.kind == "slider" [
         w = 160.0
@@ -156,25 +187,25 @@ fun size_of(e: Element, max_w: Float) -> Size [
         h = 8.0
     ]
     if e.kind == "pick_list" [
-        let m = el_text_w(e.text.clone(), e.clone())
+        let m = el_text_w(e.text, e)
         let i = 0
         while i < e.opts.len() [
-            m = fmax(m, el_text_w(e.opts[i].clone(), e.clone()))
+            m = fmax(m, el_text_w(e.opts[i].clone(), e))
             i = i + 1
         ]
         w = m + 28.0
-        h = el_line_h(e.clone())
+        h = el_line_h(e)
     ]
     if e.kind == "tabs" [
         let i = 0
         while i < e.opts.len() [
-            w = w + el_text_w(e.opts[i].clone(), e.clone()) + 28.0
+            w = w + el_text_w(e.opts[i].clone(), e) + 28.0
             i = i + 1
         ]
         if e.opts.len() > 1 [
             w = w + e.st.gap * ((e.opts.len() - 1) as Float)
         ]
-        h = el_line_h(e.clone()) + 14.0
+        h = el_line_h(e) + 14.0
     ]
     if e.kind == "rule" [
         w = 1.0
@@ -186,7 +217,7 @@ fun size_of(e: Element, max_w: Float) -> Size [
     ]
     if e.kind == "container" or e.kind == "tooltip" or e.kind == "scrollable" or e.kind == "modal" [
         if e.kids.len() > 0 [
-            let k = size_of(e.kids[0].clone(), inner_max)
+            let k = size_of(e.kids[0].clone(), inner_max, cc)
             w = k.w + mar_w(e.kids[0].clone())
             h = k.h + mar_h(e.kids[0].clone())
         ]
@@ -194,7 +225,7 @@ fun size_of(e: Element, max_w: Float) -> Size [
     if e.kind == "stack" [
         let i = 0
         while i < e.kids.len() [
-            let k = size_of(e.kids[i].clone(), inner_max)
+            let k = size_of(e.kids[i].clone(), inner_max, cc)
             w = fmax(w, k.w + mar_w(e.kids[i].clone()))
             h = fmax(h, k.h + mar_h(e.kids[i].clone()))
             i = i + 1
@@ -204,7 +235,7 @@ fun size_of(e: Element, max_w: Float) -> Size [
         let n = e.kids.len()
         let i = 0
         while i < n [
-            let k = size_of(e.kids[i].clone(), inner_max)
+            let k = size_of(e.kids[i].clone(), inner_max, cc)
             w = fmax(w, k.w + mar_w(e.kids[i].clone()))
             h = h + k.h + mar_h(e.kids[i].clone())
             i = i + 1
@@ -217,7 +248,7 @@ fun size_of(e: Element, max_w: Float) -> Size [
         let n = e.kids.len()
         let i = 0
         while i < n [
-            let k = size_of(e.kids[i].clone(), inner_max)
+            let k = size_of(e.kids[i].clone(), inner_max, cc)
             w = w + k.w + mar_w(e.kids[i].clone())
             h = fmax(h, k.h + mar_h(e.kids[i].clone()))
             i = i + 1
@@ -226,8 +257,8 @@ fun size_of(e: Element, max_w: Float) -> Size [
             w = w + e.st.gap * ((n - 1) as Float)
         ]
     ]
-    w = w + pad_w(e.clone())
-    h = h + pad_h(e.clone())
+    w = w + pad_w(e)
+    h = h + pad_h(e)
     if e.st.w.kind == 1 [
         w = e.st.w.v
     ]
@@ -268,23 +299,23 @@ fun clamp_dim(e: Element, w: Float, h: Float) -> Size [
 ]
 
 !! Ostateczny rozmiar dziecka (bez marginesow) w prostokacie `aw` x `ah` (0 = brak limitu)
-fun child_dims(k: Element, aw: Float, ah: Float) -> Size [
+fun child_dims(k: Element, aw: Float, ah: Float, cc: Dict<Str, Float>) -> Size [
     let w = 0.0
-    let nat = size_of(k.clone(), aw - mar_w(k.clone()))
+    let nat = size_of(k, aw - mar_w(k), cc)
     if k.st.w.kind == 2 [
-        w = fmax(0.0, aw - mar_w(k.clone()))
+        w = fmax(0.0, aw - mar_w(k))
     ] else [
         w = nat.w
-        if aw > 0.0 and w > aw - mar_w(k.clone()) [
-            w = fmax(0.0, aw - mar_w(k.clone()))
+        if aw > 0.0 and w > aw - mar_w(k) [
+            w = fmax(0.0, aw - mar_w(k))
         ]
     ]
-    let nat2 = size_of(k.clone(), w)
+    let nat2 = size_of(k, w, cc)
     let h = nat2.h
     if k.st.h.kind == 2 and ah > 0.0 [
-        h = fmax(0.0, ah - mar_h(k.clone()))
+        h = fmax(0.0, ah - mar_h(k))
     ]
-    end clamp_dim(k.clone(), w, h)
+    end clamp_dim(k, w, h)
 ]
 
 fun align_off(a: Int, space: Float) -> Float [
@@ -297,32 +328,32 @@ fun align_off(a: Int, space: Float) -> Float [
     end 0.0
 ]
 
-fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Float>) -> Box [
-    let b = box_new(e.clone(), x, y, w, h)
+fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Float>, cc: Dict<Str, Float>) -> Box [
+    let b = box_new(e, x, y, w, h)
     let ix = x + e.st.pl
     let iy = y + e.st.pt
-    let iw = fmax(0.0, w - pad_w(e.clone()))
-    let ih = fmax(0.0, h - pad_h(e.clone()))
+    let iw = fmax(0.0, w - pad_w(e))
+    let ih = fmax(0.0, h - pad_h(e))
     if e.kind == "text" [
-        b.lines = text_lines(e.text.clone(), e.clone(), iw)
+        b.lines = text_lines(e.text, e, iw)
     ]
     if e.kind == "container" or e.kind == "tooltip" or e.kind == "button" or e.kind == "modal" [
         if e.kids.len() > 0 [
             let k = e.kids[0].clone()
-            let d = child_dims(k.clone(), iw, ih)
-            let ox = ix + k.st.ml + align_off(e.st.ax, iw - d.w - mar_w(k.clone()))
-            let oy = iy + k.st.mt + align_off(e.st.ay, ih - d.h - mar_h(k.clone()))
-            b.kids.push(place(k.clone(), ox, oy, d.w, d.h, sc.clone()))
+            let d = child_dims(k, iw, ih, cc)
+            let ox = ix + k.st.ml + align_off(e.st.ax, iw - d.w - mar_w(k))
+            let oy = iy + k.st.mt + align_off(e.st.ay, ih - d.h - mar_h(k))
+            b.kids.push(place(k, ox, oy, d.w, d.h, sc, cc))
         ]
     ]
     if e.kind == "stack" [
         let i = 0
         while i < e.kids.len() [
             let k = e.kids[i].clone()
-            let d = child_dims(k.clone(), iw, ih)
-            let ox = ix + k.st.ml + align_off(e.st.ax, iw - d.w - mar_w(k.clone()))
-            let oy = iy + k.st.mt + align_off(e.st.ay, ih - d.h - mar_h(k.clone()))
-            b.kids.push(place(k.clone(), ox, oy, d.w, d.h, sc.clone()))
+            let d = child_dims(k, iw, ih, cc)
+            let ox = ix + k.st.ml + align_off(e.st.ax, iw - d.w - mar_w(k))
+            let oy = iy + k.st.mt + align_off(e.st.ay, ih - d.h - mar_h(k))
+            b.kids.push(place(k, ox, oy, d.w, d.h, sc, cc))
             i = i + 1
         ]
     ]
@@ -360,7 +391,7 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
             content = (nlines as Float) * (item_main + gap) - gap
         ]
         let off = 0.0
-        match sc.fetch(e.id.clone()) [
+        match sc.fetch(e.id) [
             Some(v) -> [
                 off = v
             ]
@@ -389,9 +420,9 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
                 let pm = (line as Float) * step - off
                 let pc = cross_off + (col as Float) * (cell + gap)
                 if horiz [
-                    b.kids.push(place(e.kids[i].clone(), ix + pm, iy + pc, item_main, cell, sc.clone()))
+                    b.kids.push(place(e.kids[i].clone(), ix + pm, iy + pc, item_main, cell, sc, cc))
                 ] else [
-                    b.kids.push(place(e.kids[i].clone(), ix + pc, iy + pm, cell, item_main, sc.clone()))
+                    b.kids.push(place(e.kids[i].clone(), ix + pc, iy + pm, cell, item_main, sc, cc))
                 ]
             ]
             i = i + 1
@@ -400,19 +431,19 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
     if e.kind == "scrollable" and e.axis == 1 [
         if e.kids.len() > 0 [
             let k = e.kids[0].clone()
-            let nat = size_of(k.clone(), 0.0)
+            let nat = size_of(k, 0.0, cc)
             let cw = nat.w
             if k.st.w.kind == 2 [
-                cw = fmax(cw, iw - mar_w(k.clone()))
+                cw = fmax(cw, iw - mar_w(k))
             ]
-            let nat2 = size_of(k.clone(), cw)
+            let nat2 = size_of(k, cw, cc)
             let chh = nat2.h
             if k.st.h.kind == 2 [
-                chh = fmax(0.0, ih - mar_h(k.clone()))
+                chh = fmax(0.0, ih - mar_h(k))
             ]
-            let maxs = fmax(0.0, cw + mar_w(k.clone()) - iw)
+            let maxs = fmax(0.0, cw + mar_w(k) - iw)
             let off = 0.0
-            match sc.fetch(e.id.clone()) [
+            match sc.fetch(e.id) [
                 Some(v) -> [
                     off = v
                 ]
@@ -421,25 +452,25 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
             ]
             off = fclamp(off, 0.0, maxs)
             b.sc = off
-            b.cw = cw + mar_w(k.clone())
+            b.cw = cw + mar_w(k)
             b.ch = chh
-            let oy = iy + k.st.mt + align_off(e.st.ay, ih - chh - mar_h(k.clone()))
-            b.kids.push(place(k.clone(), ix + k.st.ml - off, oy, cw, chh, sc.clone()))
+            let oy = iy + k.st.mt + align_off(e.st.ay, ih - chh - mar_h(k))
+            b.kids.push(place(k, ix + k.st.ml - off, oy, cw, chh, sc, cc))
         ]
     ]
     if e.kind == "scrollable" and e.axis != 1 [
         if e.kids.len() > 0 [
             let k = e.kids[0].clone()
-            let nat = size_of(k.clone(), iw - mar_w(k.clone()))
-            let cw = iw - mar_w(k.clone())
+            let nat = size_of(k, iw - mar_w(k), cc)
+            let cw = iw - mar_w(k)
             if k.st.w.kind != 2 [
                 cw = fmin(cw, nat.w)
             ]
-            let nat2 = size_of(k.clone(), cw)
+            let nat2 = size_of(k, cw, cc)
             let ch = nat2.h
-            let maxs = fmax(0.0, ch + mar_h(k.clone()) - ih)
+            let maxs = fmax(0.0, ch + mar_h(k) - ih)
             let off = 0.0
-            match sc.fetch(e.id.clone()) [
+            match sc.fetch(e.id) [
                 Some(v) -> [
                     off = v
                 ]
@@ -449,8 +480,8 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
             off = fclamp(off, 0.0, maxs)
             b.sc = off
             b.cw = cw
-            b.ch = ch + mar_h(k.clone())
-            b.kids.push(place(k.clone(), ix + k.st.ml, iy + k.st.mt - off, cw, ch, sc.clone()))
+            b.ch = ch + mar_h(k)
+            b.kids.push(place(k, ix + k.st.ml, iy + k.st.mt - off, cw, ch, sc, cc))
         ]
     ]
     if e.kind == "column" or e.kind == "row" [
@@ -464,7 +495,7 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
         let i = 0
         while i < n [
             let k = e.kids[i].clone()
-            let nat = size_of(k.clone(), iw - mar_w(k.clone()))
+            let nat = size_of(k, iw - mar_w(k), cc)
             let m = 0.0
             let fp = 0.0
             if vert [
@@ -472,19 +503,19 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
                     fp = k.st.h.v
                     m = k.st.min_h
                 ] else [
-                    let d = child_dims(k.clone(), iw, 0.0)
+                    let d = child_dims(k, iw, 0.0, cc)
                     m = d.h
                 ]
-                used = used + m + mar_h(k.clone())
+                used = used + m + mar_h(k)
             ] else [
                 if k.st.w.kind == 2 [
                     fp = k.st.w.v
                     m = k.st.min_w
                 ] else [
-                    let d = child_dims(k.clone(), iw, ih)
+                    let d = child_dims(k, iw, ih, cc)
                     m = d.w
                 ]
-                used = used + m + mar_w(k.clone())
+                used = used + m + mar_w(k)
             ]
             total_p = total_p + fp
             mains.push(m)
@@ -526,38 +557,38 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
             let kx = 0.0
             let ky = 0.0
             if vert [
-                let cw = iw - mar_w(k.clone())
+                let cw = iw - mar_w(k)
                 let ww = 0.0
                 if k.st.w.kind == 2 [
                     ww = fmax(0.0, cw)
                 ] else [
-                    let d = size_of(k.clone(), cw)
+                    let d = size_of(k, cw, cc)
                     ww = fmin(d.w, fmax(0.0, cw))
                 ]
-                kd = clamp_dim(k.clone(), ww, fmax(0.0, mains[i]))
-                kx = ix + k.st.ml + align_off(e.st.ax, iw - kd.w - mar_w(k.clone()))
+                kd = clamp_dim(k, ww, fmax(0.0, mains[i]))
+                kx = ix + k.st.ml + align_off(e.st.ax, iw - kd.w - mar_w(k))
                 ky = iy + pos + k.st.mt
-                pos = pos + mains[i] + mar_h(k.clone()) + gap
+                pos = pos + mains[i] + mar_h(k) + gap
             ] else [
                 let mw = fmax(0.0, mains[i])
                 let hh = 0.0
-                let ch = ih - mar_h(k.clone())
+                let ch = ih - mar_h(k)
                 if k.st.h.kind == 2 [
                     hh = fmax(0.0, ch)
                 ] else [
-                    let d = size_of(k.clone(), mw)
+                    let d = size_of(k, mw, cc)
                     hh = fmin(d.h, fmax(ch, d.h))
                 ]
                 if k.kind == "rule" [
                     hh = fmax(0.0, ch)
                     mw = 1.0
                 ]
-                kd = clamp_dim(k.clone(), mw, hh)
+                kd = clamp_dim(k, mw, hh)
                 kx = ix + pos + k.st.ml
-                ky = iy + k.st.mt + align_off(e.st.ay, ih - kd.h - mar_h(k.clone()))
-                pos = pos + mains[i] + mar_w(k.clone()) + gap
+                ky = iy + k.st.mt + align_off(e.st.ay, ih - kd.h - mar_h(k))
+                pos = pos + mains[i] + mar_w(k) + gap
             ]
-            b.kids.push(place(k.clone(), kx, ky, kd.w, kd.h, sc.clone()))
+            b.kids.push(place(k, kx, ky, kd.w, kd.h, sc, cc))
             i = i + 1
         ]
     ]
@@ -566,5 +597,6 @@ fun place(e: Element, x: Float, y: Float, w: Float, h: Float, sc: Dict<Str, Floa
 
 !! Uklad korzenia: zajmuje cale okno
 fun layout_root(root: Element, w: Float, h: Float, sc: Dict<Str, Float>) -> Box [
-    end place(root, 0.0, 0.0, w, h, sc)
+    let cc: Dict<Str, Float> = dict()
+    end place(root, 0.0, 0.0, w, h, sc, cc)
 ]
