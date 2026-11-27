@@ -202,7 +202,55 @@ pub mod paint {
         0.0
     }
 
+    thread_local! {
+        static TEXT_W_CACHE: RefCell<HashMap<(String, u32, i64, u32), f32>> = RefCell::new(HashMap::new());
+        static CHAR_W_CACHE: RefCell<HashMap<(char, u32, i64, u32), f32>> = RefCell::new(HashMap::new());
+    }
+
+    /// Szerokosc pojedynczego znaku (bez kerningu) - cache; wrap_text wolal to dla kazdego znaku z alokacja String.
+    pub fn char_w(c: char, size: f32, weight: i64, ls: f32) -> f32 {
+        let key = (c, size.to_bits(), weight, ls.to_bits());
+        if let Some(v) = CHAR_W_CACHE.with(|m| m.borrow().get(&key).copied()) {
+            return v;
+        }
+        let mut buf = [0u8; 4];
+        let v = measure_text_raw(c.encode_utf8(&mut buf), size, weight, ls);
+        CHAR_W_CACHE.with(|m| {
+            let mut m = m.borrow_mut();
+            if m.len() > 16384 {
+                m.clear();
+            }
+            m.insert(key, v);
+        });
+        v
+    }
+
+    /// Cache pomiaru tekstu. Czyszczony przy zmianie fontow (gui_fonts_init) i po przekroczeniu limitu.
     pub fn measure_text(text: &str, size: f32, weight: i64, ls: f32) -> f32 {
+        if text.len() > 512 {
+            return measure_text_raw(text, size, weight, ls);
+        }
+        let key = (text.to_string(), size.to_bits(), weight, ls.to_bits());
+        if let Some(v) = TEXT_W_CACHE.with(|m| m.borrow().get(&key).copied()) {
+            return v;
+        }
+        let v = measure_text_raw(text, size, weight, ls);
+        TEXT_W_CACHE.with(|m| {
+            let mut m = m.borrow_mut();
+            if m.len() > 8192 {
+                m.clear();
+            }
+            m.insert(key, v);
+        });
+        v
+    }
+
+    pub fn clear_text_caches() {
+        TEXT_W_CACHE.with(|m| m.borrow_mut().clear());
+        CHAR_W_CACHE.with(|m| m.borrow_mut().clear());
+    }
+
+    pub fn measure_text_raw(text: &str, size: f32, weight: i64, ls: f32) -> f32 {
         FONTS.with(|fo| {
             let mut fo = fo.borrow_mut();
             let mut x = 0.0f32;
@@ -259,7 +307,7 @@ pub mod paint {
                         let mut piece = String::new();
                         let mut pw = 0.0f32;
                         for ch in word.chars() {
-                            let cw = measure_text(&ch.to_string(), size, weight, ls);
+                            let cw = char_w(ch, size, weight, ls);
                             if pw + cw > max_w && !piece.is_empty() {
                                 lines.push(piece.clone());
                                 piece.clear();
@@ -285,7 +333,7 @@ pub mod paint {
                         let mut piece = String::new();
                         let mut pw = 0.0f32;
                         for ch in word.chars() {
-                            let cw = measure_text(&ch.to_string(), size, weight, ls);
+                            let cw = char_w(ch, size, weight, ls);
                             if pw + cw > max_w && !piece.is_empty() {
                                 lines.push(piece.clone());
                                 piece.clear();
@@ -3594,6 +3642,7 @@ pub mod plat {
                 break;
             }
         }
+        paint::clear_text_caches();
         (a + b) as i64
     }
 
@@ -3842,69 +3891,29 @@ pub mod plat {
         paint::font_metrics(size as f32, weight).1 as f64
     }
 
-    fn crc32(data: &[u8]) -> u32 {
-        let mut c: u32 = 0xffffffff;
-        for b in data {
-            c ^= *b as u32;
-            for _ in 0..8 {
-                c = if c & 1 != 0 { (c >> 1) ^ 0xedb88320 } else { c >> 1 };
-            }
-        }
-        !c
-    }
-
-    fn adler32(data: &[u8]) -> u32 {
-        let (mut a, mut b) = (1u32, 0u32);
-        for d in data {
-            a = (a + *d as u32) % 65521;
-            b = (b + a) % 65521;
-        }
-        (b << 16) | a
-    }
-
-    fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
-        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        let mut body = kind.to_vec();
-        body.extend_from_slice(data);
-        out.extend_from_slice(&body);
-        out.extend_from_slice(&crc32(&body).to_be_bytes());
-    }
-
+    /// PNG z prawdziwa kompresja (deflate + filtr adaptacyjny) przez crate `image`. Wczesniej: deflate "stored"
+    /// (bez kompresji), wiec zrzuty ekranu byly rozmiaru surowej bitmapy.
     pub fn encode_png(bgra: &[u8], w: u32, h: u32) -> Vec<u8> {
-        let mut raw: Vec<u8> = Vec::with_capacity((w * h * 4 + h) as usize);
-        for y in 0..h as usize {
-            raw.push(0);
-            for x in 0..w as usize {
-                let i = (y * w as usize + x) * 4;
-                let a = bgra[i + 3] as u32;
-                let un = |v: u8| -> u8 { if a == 0 { 0 } else { ((v as u32 * 255 / a).min(255)) as u8 } };
-                raw.push(un(bgra[i + 2]));
-                raw.push(un(bgra[i + 1]));
-                raw.push(un(bgra[i]));
-                raw.push(bgra[i + 3]);
-            }
+        use image::ImageEncoder;
+        let mut raw: Vec<u8> = Vec::with_capacity((w * h * 4) as usize);
+        for px in bgra.chunks_exact(4) {
+            let a = px[3] as u32;
+            let un = |v: u8| -> u8 { if a == 0 { 0 } else { ((v as u32 * 255 / a).min(255)) as u8 } };
+            raw.push(un(px[2]));
+            raw.push(un(px[1]));
+            raw.push(un(px[0]));
+            raw.push(px[3]);
         }
-        let mut z: Vec<u8> = vec![0x78, 0x01];
-        let mut pos = 0;
-        while pos < raw.len() {
-            let n = (raw.len() - pos).min(65535);
-            let last = if pos + n >= raw.len() { 1 } else { 0 };
-            z.push(last);
-            z.extend_from_slice(&(n as u16).to_le_bytes());
-            z.extend_from_slice(&(!(n as u16)).to_le_bytes());
-            z.extend_from_slice(&raw[pos..pos + n]);
-            pos += n;
+        let mut out: Vec<u8> = Vec::new();
+        let enc = image::codecs::png::PngEncoder::new_with_quality(
+            &mut out,
+            image::codecs::png::CompressionType::Fast,
+            image::codecs::png::FilterType::Adaptive,
+        );
+        match enc.write_image(&raw, w, h, image::ExtendedColorType::Rgba8) {
+            Ok(_) => out,
+            Err(_) => Vec::new(),
         }
-        z.extend_from_slice(&adler32(&raw).to_be_bytes());
-        let mut out: Vec<u8> = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-        let mut ihdr: Vec<u8> = Vec::new();
-        ihdr.extend_from_slice(&w.to_be_bytes());
-        ihdr.extend_from_slice(&h.to_be_bytes());
-        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
-        png_chunk(&mut out, b"IHDR", &ihdr);
-        png_chunk(&mut out, b"IDAT", &z);
-        png_chunk(&mut out, b"IEND", &[]);
-        out
     }
 
     pub fn gui_screenshot(id: i64, path: String) -> i64 {
