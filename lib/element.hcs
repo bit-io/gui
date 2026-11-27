@@ -263,13 +263,15 @@ struct Element [
     item_h: Float,
     first: Int,
     cols: Int,
-    slide: Int
+    slide: Int,
+    role: Str,
+    label: Str
 ]
 
 fun el_new(kind: Str) -> Element [
     let none_list: List<Element> = []
     let no_opts: List<Str> = []
-    end Element(kind, "", "", "", "", none_list, style_unset(), "", "", 0.0, 0.0, 1.0, 0.0, false, false, false, no_opts, UNSET_I, UNSET_I, UNSET_I, UNSET_I, UNSET_I, UNSET_I, UNSET, 1, 0.5, 0.5, -1, 0.0, false, false, 0, true, UNSET, UNSET, 0, 0.0, 0.0, 0, 0, 0)
+    end Element(kind, "", "", "", "", none_list, style_unset(), "", "", 0.0, 0.0, 1.0, 0.0, false, false, false, no_opts, UNSET_I, UNSET_I, UNSET_I, UNSET_I, UNSET_I, UNSET_I, UNSET, 1, 0.5, 0.5, -1, 0.0, false, false, 0, true, UNSET, UNSET, 0, 0.0, 0.0, 0, 0, 0, "", "")
 ]
 
 !! ---------------------------------------------------------------- konstruktory (jak w iced)
@@ -788,6 +790,18 @@ impl Element [
         end e
     ]
     !! ---- fokus i nawigacja przestrzenna
+    !! Dostepnosc: jawna rola (np. "button", "heading", "list") i etykieta czytana przez czytnik ekranu.
+    !! Gdy puste - a11y_dump() wyprowadza role z `kind`, a etykiete z tekstu elementu.
+    pub fun role(self, r: Str) -> Element [
+        let e = self.clone()
+        e.role = r
+        end e
+    ]
+    pub fun label(self, l: Str) -> Element [
+        let e = self.clone()
+        e.label = l
+        end e
+    ]
     pub fun focusable(self) -> Element [
         let e = self.clone()
         e.focusable = true
