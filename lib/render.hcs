@@ -297,7 +297,7 @@ fun tab_x(b: Box, i: Int) -> Float [
     let x = b.x + b.el.st.pl
     let k = 0
     while k < i [
-        x = x + tab_w(b.clone(), k) + b.el.st.gap
+        x = x + tab_w(b, k) + b.el.st.gap
         k = k + 1
     ]
     end x
@@ -320,7 +320,7 @@ fun mask_text(t: Str) -> Str [
 
 fun shown_text(e: Element) -> Str [
     if e.secret [
-        end mask_text(e.text.clone())
+        end mask_text(e.text)
     ]
     end e.text.clone()
 ]
@@ -345,16 +345,16 @@ fun is_lifted(b: Box, rc: RCtx) -> Bool [
     if e.hv_scl == UNSET and e.fo_scl == UNSET [
         end false
     ]
-    end av(rc.clone(), "h:" + e.id) > 0.01 or av(rc.clone(), "f:" + e.id) > 0.01
+    end av(rc, "h:" + e.id) > 0.01 or av(rc, "f:" + e.id) > 0.01
 ]
 
 impl Ops [
     pub fun decor(self, b: Box, rc: RCtx) [
         let e = b.el.clone()
         let st = e.st.clone()
-        let th = av(rc.clone(), "h:" + e.id)
-        let tp = av(rc.clone(), "p:" + e.id)
-        let tf = av(rc.clone(), "f:" + e.id)
+        let th = av(rc, "h:" + e.id)
+        let tp = av(rc, "p:" + e.id)
+        let tf = av(rc, "f:" + e.id)
         let bg = mix_state(mix_state(st.bg, e.hv_bg, th), e.pr_bg, tp)
         let bc = mix_state(st.bc, e.hv_bc, th)
         if e.kind == "text_input" or e.kind == "pick_list" [
@@ -395,14 +395,14 @@ impl Ops [
 
     pub fun draw_lines(self, b: Box, c: Int) [
         let e = b.el.clone()
-        let lh = el_line_h(e.clone())
+        let lh = el_line_h(e)
         let asc = gui_font_ascent(e.st.size, e.st.weight)
         let desc = gui_font_descent(e.st.size, e.st.weight)
-        let iw = b.w - pad_w(e.clone())
+        let iw = b.w - pad_w(e)
         let i = 0
         while i < b.lines.len() [
             let ln = b.lines[i].clone()
-            let lw = el_text_w(ln.clone(), e.clone())
+            let lw = el_text_w(ln, e)
             let tx = b.x + e.st.pl
             if e.st.tx == 1 [
                 tx = tx + (iw - lw) / 2.0
@@ -426,7 +426,7 @@ impl Ops [
 
     pub fun draw_modal(self, b: Box, rc: RCtx) [
         let e = b.el.clone()
-        let t = av(rc.clone(), "t:" + e.id)
+        let t = av(rc, "t:" + e.id)
         if t < 0.004 and not e.on [
             end
         ]
@@ -469,10 +469,10 @@ impl Ops [
     pub fun draw_scrollbar(self, b: Box, rc: RCtx) [
         let e = b.el.clone()
         let p = rc.theme.p.clone()
-        let th = av(rc.clone(), "h:" + e.id)
-        let sa = 0.25 + 0.5 * fmax(th, av(rc.clone(), "s:" + e.id))
+        let th = av(rc, "h:" + e.id)
+        let sa = 0.25 + 0.5 * fmax(th, av(rc, "s:" + e.id))
         if e.axis == 1 [
-            let vw = b.w - pad_w(e.clone())
+            let vw = b.w - pad_w(e)
             if b.cw > vw + 0.5 [
                 let tw = fmax(24.0, vw * vw / b.cw)
                 let maxs = fmax(1.0, b.cw - vw)
@@ -480,7 +480,7 @@ impl Ops [
                 self.rrect(tx, b.y + b.h - 7.0, tw, 4.0, 2.0, scale_alpha(p.text, sa * 0.6))
             ]
         ] else [
-            let vh = b.h - pad_h(e.clone())
+            let vh = b.h - pad_h(e)
             if b.ch > vh + 0.5 [
                 let th3 = fmax(24.0, vh * vh / b.ch)
                 let maxs = fmax(1.0, b.ch - vh)
@@ -493,10 +493,10 @@ impl Ops [
     pub fun draw_box(self, b: Box, rc: RCtx) [
         let e = b.el.clone()
         let st = e.st.clone()
-        let th = av(rc.clone(), "h:" + e.id)
-        let tp = av(rc.clone(), "p:" + e.id)
-        let tf = av(rc.clone(), "f:" + e.id)
-        let tt = av(rc.clone(), "t:" + e.id)
+        let th = av(rc, "h:" + e.id)
+        let tp = av(rc, "p:" + e.id)
+        let tf = av(rc, "f:" + e.id)
+        let tt = av(rc, "t:" + e.id)
         let p = rc.theme.p.clone()
         let layered = false
         let op = st.opacity
@@ -508,7 +508,7 @@ impl Ops [
             layered = true
         ]
         let xformed = false
-        let csc = cur_scale(e.clone(), th, tf)
+        let csc = cur_scale(e, th, tf)
         let mvx = 0.0
         let mvy = 0.0
         if st.mvx != UNSET [
@@ -547,7 +547,7 @@ impl Ops [
                 None -> [
                 ]
             ]
-            self.image(e.img, b.x + st.pl, b.y + st.pt, b.w - pad_w(e.clone()), b.h - pad_h(e.clone()), st.radius, e.fit, ia, e.fx, e.fy)
+            self.image(e.img, b.x + st.pl, b.y + st.pt, b.w - pad_w(e), b.h - pad_h(e), st.radius, e.fit, ia, e.fx, e.fy)
             if st.bw > 0.0 [
                 self.stroke(b.x, b.y, b.w, b.h, st.radius, st.bw, mix_state(st.bc, e.hv_bc, th))
             ]
@@ -567,8 +567,8 @@ impl Ops [
             self.svg(b.x, b.y, k, 0, st.fg, 2.0, e.text.clone())
         ]
         if e.kind == "button" and b.kids.len() == 0 [
-            let iw = b.w - pad_w(e.clone())
-            let lw = el_text_w(e.text.clone(), e.clone())
+            let iw = b.w - pad_w(e)
+            let lw = el_text_w(e.text, e)
             let total = lw
             let isz = st.size
             if e.text2 != "" [
@@ -583,55 +583,55 @@ impl Ops [
                 x0 = x0 + isz + 8.0
             ]
             if e.text != "" [
-                self.text_mid(x0, b.y + st.pt, b.h - pad_h(e.clone()), st.size, st.weight, fg, e.text.clone(), st.ls)
+                self.text_mid(x0, b.y + st.pt, b.h - pad_h(e), st.size, st.weight, fg, e.text.clone(), st.ls)
             ]
         ]
         if e.kind == "text_input" [
             let ix = b.x + st.pl
-            let iw = b.w - pad_w(e.clone())
-            let shown = shown_text(e.clone())
+            let iw = b.w - pad_w(e)
+            let shown = shown_text(e)
             let caret = 0
             match rc.caret.fetch(e.id.clone()) [
                 Some(v) -> [
                     caret = v
                 ]
                 None -> [
-                    caret = slen(shown.clone())
+                    caret = slen(shown)
                 ]
             ]
-            caret = iclamp(caret, 0, slen(shown.clone()))
-            let cx = text_prefix_w(e.clone(), shown.clone(), caret)
+            caret = iclamp(caret, 0, slen(shown))
+            let cx = text_prefix_w(e, shown, caret)
             let sx = fmax(0.0, cx - iw + 8.0)
             self.clip(ix - 2.0, b.y + 1.0, iw + 4.0, b.h - 2.0, 0.0)
-            if slen(shown.clone()) == 0 [
-                self.text_mid(ix, b.y + st.pt, b.h - pad_h(e.clone()), st.size, 0, p.muted, e.text2.clone(), 0.0)
+            if slen(shown) == 0 [
+                self.text_mid(ix, b.y + st.pt, b.h - pad_h(e), st.size, 0, p.muted, e.text2.clone(), 0.0)
             ] else [
                 if rc.focus == e.id [
                     let anchor = caret
                     match rc.sel.fetch(e.id.clone()) [
                         Some(v) -> [
-                            anchor = iclamp(v, 0, slen(shown.clone()))
+                            anchor = iclamp(v, 0, slen(shown))
                         ]
                         None -> [
                         ]
                     ]
                     if anchor != caret [
-                        let a = text_prefix_w(e.clone(), shown.clone(), anchor)
+                        let a = text_prefix_w(e, shown, anchor)
                         let lo = fmin(a, cx)
                         let hi = fmax(a, cx)
-                        self.rrect(ix - sx + lo, b.y + st.pt - 1.0, hi - lo, b.h - pad_h(e.clone()) + 2.0, 3.0, with_alpha(p.primary, 90))
+                        self.rrect(ix - sx + lo, b.y + st.pt - 1.0, hi - lo, b.h - pad_h(e) + 2.0, 3.0, with_alpha(p.primary, 90))
                     ]
                 ]
-                self.text_mid(ix - sx, b.y + st.pt, b.h - pad_h(e.clone()), st.size, st.weight, st.fg, shown.clone(), st.ls)
+                self.text_mid(ix - sx, b.y + st.pt, b.h - pad_h(e), st.size, st.weight, st.fg, shown.clone(), st.ls)
             ]
             if rc.focus == e.id and rc.caret_on [
-                let lh = el_line_h(e.clone())
+                let lh = el_line_h(e)
                 self.rrect(ix - sx + cx, b.y + (b.h - lh) / 2.0 + 1.0, 1.5, lh - 2.0, 1.0, st.fg)
             ]
             self.unclip()
         ]
         if e.kind == "pick_list" [
-            self.text_mid(b.x + st.pl, b.y + st.pt, b.h - pad_h(e.clone()), st.size, st.weight, st.fg, e.text.clone(), 0.0)
+            self.text_mid(b.x + st.pl, b.y + st.pt, b.h - pad_h(e), st.size, st.weight, st.fg, e.text.clone(), 0.0)
             self.icon(b.x + b.w - st.pr - 16.0, b.y + (b.h - 16.0) / 2.0, 16.0, p.subtext, 2.0, "chevron-down")
         ]
         if e.kind == "checkbox" [
@@ -723,13 +723,13 @@ impl Ops [
             let sel = e.v as Int
             let i = 0
             while i < e.opts.len() [
-                let tx = tab_x(b.clone(), i)
-                let tw = tab_w(b.clone(), i)
+                let tx = tab_x(b, i)
+                let tw = tab_w(b, i)
                 let ty = b.y + st.pt
-                let th2 = b.h - pad_h(e.clone())
+                let th2 = b.h - pad_h(e)
                 let key = e.id + "#" + (i as Str)
-                let hv = av(rc.clone(), "h:" + key)
-                let on = av(rc.clone(), "t:" + key)
+                let hv = av(rc, "h:" + key)
+                let on = av(rc, "t:" + key)
                 if on > 0.01 [
                     self.shadow(tx, ty, tw, th2, st.radius - 2.0, 6.0, 0.0, 0.0, 2.0, rgba(0, 0, 0, 50), false)
                     self.rrect(tx, ty, tw, th2, st.radius - 2.0, mix(p.surface2, p.surface3, on))
@@ -753,7 +753,7 @@ impl Ops [
         let i = 0
         let late: List<Int> = []
         while i < b.kids.len() [
-            if is_lifted(b.kids[i].clone(), rc.clone()) [
+            if is_lifted(b.kids[i].clone(), rc) [
                 late.push(i)
             ] else [
                 self.draw_box(b.kids[i].clone(), rc.clone())
@@ -786,7 +786,7 @@ impl Ops [
         let th = rc.theme.clone()
         if e.kind == "pick_list" and rc.open_pick == e.id [
             let rh = pick_row_h()
-            let lw = pick_list_w(b.clone())
+            let lw = pick_list_w(b)
             let n = e.opts.len()
             let lh = rh * (n as Float) + 8.0
             let lx = b.x
