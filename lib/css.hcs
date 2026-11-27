@@ -48,14 +48,19 @@ fun rule_matches(r: Rule, kind: Str, class: Str, id: Str) -> Bool [
 !! Zlaczony styl z regul pasujacych do (element, pseudo); kolejnosc: rosnaca specyficznosc, potem kolejnosc w arkuszu
 fun css_apply(sh: Sheet, kind: Str, class: Str, id: Str, pseudo: Str) -> Style [
     let out = style_unset()
+    let nr = sh.rules.len()
+    if nr == 0 [
+        end out
+    ]
     let level = 0
     while level < 4 [
         let i = 0
-        while i < sh.rules.len() [
-            let r = sh.rules[i].clone()
-            if r.pseudo == pseudo and r.spec == level [
-                if rule_matches(r.clone(), kind, class, id) [
-                    out = style_merge(out, r.st.clone())
+        while i < nr [
+            !! tani test na polach; regule klonujemy dopiero gdy pseudo i specyficznosc pasuja
+            if sh.rules[i].pseudo == pseudo and sh.rules[i].spec == level [
+                let r = sh.rules[i].clone()
+                if rule_matches(r, kind, class, id) [
+                    out = style_merge(out, r.st)
                 ]
             ]
             i = i + 1
