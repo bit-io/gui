@@ -1,0 +1,356 @@
+fun hex2(n: Int) -> Str [
+    let digits = "0123456789abcdef"
+    let v = iclamp(n, 0, 255)
+    end digits.slice(v / 16, v / 16 + 1) + digits.slice(v % 16, v % 16 + 1)
+]
+
+!! ---------------------------------------------------------------- spinner
+!! Okrag 8 kropek. `phase` rosnie w czasie (np. gui_now_ms() / 1000.0 - pelny obrot na sekunde); aplikacja
+!! odswieza widok (np. subskrypcja czasu), widget tylko rysuje klatke dla danej fazy.
+fun spinner(phase: Float, size: Float, col: Int) -> Element [
+    let dots: List<Element> = []
+    let d = size / 5.0
+    let r = size / 2.0 - d / 2.0
+    let head = (ffloor(phase * 8.0) as Int) % 8
+    let cx = [0.0, 0.7071, 1.0, 0.7071, 0.0, 0.0 - 0.7071, 0.0 - 1.0, 0.0 - 0.7071]
+    let cy = [0.0 - 1.0, 0.0 - 0.7071, 0.0, 0.7071, 1.0, 0.7071, 0.0, 0.0 - 0.7071]
+    let k = 0
+    while k < 8 [
+        let age = (head - k + 8) % 8
+        let o = 1.0 - (age as Float) * 0.11
+        let dot = space().size_px(d, d).background(col).radius(d / 2.0).opacity(o).offset(cx[k] * r, cy[k] * r)
+        dots.push(container(dot).center())
+        k = k + 1
+    ]
+    end stack(dots).size_px(size, size).role("progressbar").label("Ladowanie")
+]
+
+!! Nieokreslony pasek postepu: pasek 40% szerokosci przesuwa sie tam i z powrotem w rytmie `phase`.
+fun progress_indeterminate(phase: Float, width: Float, col: Int) -> Element [
+    let bar_w = width * 0.4
+    let t = phase - ffloor(phase)
+    let tri = 1.0 - fabs(2.0 * t - 1.0)
+    let x = (width - bar_w) * ease_by("in_out_quad", tri)
+    let track = space().size_px(width, 6.0).background(with_alpha(col, 50)).radius(3.0)
+    let bar = space().size_px(bar_w, 6.0).background(col).radius(3.0).offset(x - (width - bar_w) / 2.0, 0.0)
+    end stack([track, container(bar).center()]).size_px(width, 6.0).role("progressbar").label("Ladowanie")
+]
+
+!! ---------------------------------------------------------------- toast
+!! kind: info | ok | warn | error
+fun toast_msg(msg: Str, kind: Str) -> Element [
+    let glyph = "i"
+    if kind == "ok" [
+        glyph = "+"
+    ]
+    if kind == "warn" [
+        glyph = "!"
+    ]
+    if kind == "error" [
+        glyph = "x"
+    ]
+    let body = row([text(glyph).bold(), text(msg)]).spacing(10.0)
+    end card(body).class("toast toast-" + kind).padding_xy(14.0, 10.0).role("alert").label(msg)
+]
+
+!! (istniejacy toast(title, body, icon) z shell.hcs to powiadomienie powloki; ten widget to prosty komunikat)
+!! Kontener toastow w prawym dolnym rogu okna; wstaw jako ostatnie dziecko stack() nad glowna trescia.
+fun toast_host(toasts: List<Element>) -> Element [
+    end container(column(toasts).spacing(8.0)).fill_all().align_x(2).align_y(2).padding(16.0)
+]
+
+!! ---------------------------------------------------------------- tabela
+!! widths: szerokosci kolumn w px; wiersze to przyciski -> komunikat prefix + "row:" + indeks.
+fun table(headers: List<Str>, rows: List<List<Str>>, widths: List<Float>, selected: Int, prefix: Str) -> Element [
+    let head_cells: List<Element> = []
+    let j = 0
+    while j < headers.len() [
+        head_cells.push(text(headers[j].clone()).bold().width(fixed(widths[j])))
+        j = j + 1
+    ]
+    let body: List<Element> = []
+    let i = 0
+    while i < rows.len() [
+        let cells: List<Element> = []
+        let c = 0
+        while c < rows[i].len() [
+            cells.push(text(rows[i][c].clone()).width(fixed(widths[c])).no_wrap())
+            c = c + 1
+        ]
+        let cls = "table-row"
+        if i == selected [
+            cls = "table-row selected"
+        ]
+        body.push(button_with(row(cells).spacing(8.0)).class(cls).on_press(prefix + "row:" + (i as Str)).fill_width())
+        i = i + 1
+    ]
+    let head = container(row(head_cells).spacing(8.0)).class("table-head").padding_xy(12.0, 8.0).fill_width()
+    end column([head, scrollable(column(body)).id(prefix + "scroll").fill_height()]).role("table")
+]
+
+!! ---------------------------------------------------------------- drzewo
+struct TreeNode [
+    id: Str,
+    label: Str,
+    depth: Int,
+    has_kids: Bool,
+    open: Bool
+]
+
+!! Plaska lista wezlow (juz rozwinieta przez aplikacje). Komunikaty: prefix + "toggle:" + id, prefix + "pick:" + id.
+fun tree_view(nodes: List<TreeNode>, selected: Str, prefix: Str) -> Element [
+    let rows: List<Element> = []
+    let i = 0
+    while i < nodes.len() [
+        let n = nodes[i].clone()
+        let mark = " "
+        if n.has_kids [
+            mark = ">"
+            if n.open [
+                mark = "v"
+            ]
+        ]
+        let toggle = button(mark).class("tree-toggle").on_press(prefix + "toggle:" + n.id.clone()).size_px(24.0, 24.0)
+        if not n.has_kids [
+            toggle = space().size_px(24.0, 24.0)
+        ]
+        let cls = "tree-row"
+        if n.id == selected [
+            cls = "tree-row selected"
+        ]
+        let line = row([space().width(fixed((n.depth as Float) * 16.0)), toggle, button(n.label.clone()).class(cls).on_press(prefix + "pick:" + n.id.clone())]).spacing(4.0)
+        rows.push(line)
+        i = i + 1
+    ]
+    end scrollable(column(rows).spacing(2.0)).id(prefix + "scroll").role("tree")
+]
+
+!! ---------------------------------------------------------------- menu
+!! Pasek menu: tytuly jako przyciski; `open` = indeks otwartego menu lub -1. Komunikat prefix + "open:" + i.
+fun menu_bar(titles: List<Str>, open: Int, prefix: Str) -> Element [
+    let items: List<Element> = []
+    let i = 0
+    while i < titles.len() [
+        let cls = "menu-title"
+        if i == open [
+            cls = "menu-title active"
+        ]
+        items.push(button(titles[i].clone()).class(cls).on_press(prefix + "open:" + (i as Str)))
+        i = i + 1
+    ]
+    end row(items).spacing(2.0).role("menubar")
+]
+
+!! Lista pozycji menu ("-" = separator). Komunikat: prefix + "pick:" + indeks.
+fun menu_popup(items: List<Str>, prefix: Str) -> Element [
+    let rows: List<Element> = []
+    let i = 0
+    while i < items.len() [
+        if items[i] == "-" [
+            rows.push(space().height(fixed(1.0)).fill_width().class("menu-sep"))
+        ] else [
+            rows.push(button(items[i].clone()).class("menu-item").on_press(prefix + "pick:" + (i as Str)).fill_width())
+        ]
+        i = i + 1
+    ]
+    end card(column(rows).spacing(2.0)).padding(6.0).role("menu")
+]
+
+!! Menu kontekstowe w punkcie (x, y) okna; klik poza nim -> komunikat prefix + "dismiss".
+fun context_menu(items: List<Str>, x: Float, y: Float, open: Bool, prefix: Str) -> Element [
+    let pop = menu_popup(items, prefix)
+    pop.st.ml = x
+    pop.st.mt = y
+    let m = modal(pop, open).on_dismiss(prefix + "dismiss")
+    m.st.ax = 0
+    m.st.ay = 0
+    end m
+]
+
+!! ---------------------------------------------------------------- kalendarz
+fun is_leap(y: Int) -> Bool [
+    end (y % 4 == 0 and y % 100 != 0) or y % 400 == 0
+]
+
+fun days_in_month(y: Int, m: Int) -> Int [
+    let d = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if m == 2 and is_leap(y) [
+        end 29
+    ]
+    end d[m - 1]
+]
+
+!! dzien tygodnia: 0 = poniedzialek .. 6 = niedziela (algorytm Sakamoto)
+fun weekday_mon(y0: Int, m: Int, d: Int) -> Int [
+    let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    let y = y0
+    if m < 3 [
+        y = y - 1
+    ]
+    let w = (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7
+    end (w + 6) % 7
+]
+
+!! Siatka miesiaca. Komunikaty: prefix + "prev" / "next" (zmiana miesiaca) oraz prefix + "pick:" + "RRRR-MM-DD".
+fun date_picker(year: Int, month: Int, day: Int, prefix: Str) -> Element [
+    let names = ["Styczen", "Luty", "Marzec", "Kwiecien", "Maj", "Czerwiec", "Lipiec", "Sierpien", "Wrzesien", "Pazdziernik", "Listopad", "Grudzien"]
+    let head = row([button("<").on_press(prefix + "prev"), heading(names[month - 1].clone() + " " + (year as Str)).width(fixed(170.0)).align_x(1), button(">").on_press(prefix + "next")]).spacing(8.0)
+    let wd: List<Element> = []
+    let labels = ["Pn", "Wt", "Sr", "Cz", "Pt", "So", "Nd"]
+    let q = 0
+    while q < 7 [
+        wd.push(caption(labels[q].clone()).size_px(36.0, 20.0).align_x(1))
+        q = q + 1
+    ]
+    let rows: List<Element> = [row(wd).spacing(2.0)]
+    let first = weekday_mon(year, month, 1)
+    let total = days_in_month(year, month)
+    let cell = 0
+    let r = 0
+    while r < 6 [
+        let cells: List<Element> = []
+        let c = 0
+        while c < 7 [
+            let dn = cell - first + 1
+            if dn < 1 or dn > total [
+                cells.push(space().size_px(36.0, 32.0))
+            ] else [
+                let cls = "date-day"
+                if dn == day [
+                    cls = "date-day selected"
+                ]
+                let iso = (year as Str) + "-" + pad2(month) + "-" + pad2(dn)
+                cells.push(button(dn as Str).class(cls).size_px(36.0, 32.0).on_press(prefix + "pick:" + iso))
+            ]
+            cell = cell + 1
+            c = c + 1
+        ]
+        rows.push(row(cells).spacing(2.0))
+        r = r + 1
+    ]
+    end column([head, column(rows).spacing(2.0)]).spacing(8.0).role("grid").label("Kalendarz")
+]
+
+!! ---------------------------------------------------------------- wybor koloru
+!! Suwaki ids: prefix + "r" / "g" / "b" (komunikat on_change o tym samym id); paleta: prefix + "pick:rrggbb".
+fun color_picker(r: Int, g: Int, b: Int, prefix: Str) -> Element [
+    let swatch = space().size_px(56.0, 56.0).background(rgb(r, g, b)).radius(10.0).border(1.0, rgba(128, 128, 128, 160))
+    let hexv = "#" + hex2(r) + hex2(g) + hex2(b)
+    let sliders = column([
+        slider(0.0, 255.0, r as Float).id(prefix + "r").on_change(prefix + "r").width(fixed(200.0)),
+        slider(0.0, 255.0, g as Float).id(prefix + "g").on_change(prefix + "g").width(fixed(200.0)),
+        slider(0.0, 255.0, b as Float).id(prefix + "b").on_change(prefix + "b").width(fixed(200.0))
+    ]).spacing(8.0)
+    let pal = [[243, 139, 168], [250, 179, 135], [249, 226, 175], [166, 227, 161], [148, 226, 213], [137, 180, 250], [203, 166, 247], [205, 214, 244]]
+    let chips: List<Element> = []
+    let i = 0
+    while i < pal.len() [
+        let hx = hex2(pal[i][0]) + hex2(pal[i][1]) + hex2(pal[i][2])
+        chips.push(button_with(space().size_px(22.0, 22.0).background(rgb(pal[i][0], pal[i][1], pal[i][2])).radius(11.0)).on_press(prefix + "pick:" + hx).label("Kolor " + hx))
+        i = i + 1
+    ]
+    end column([row([swatch, column([text(hexv).bold(), sliders]).spacing(6.0)]).spacing(14.0), row(chips).spacing(6.0)]).spacing(12.0).role("group").label("Wybor koloru")
+]
+
+!! ---------------------------------------------------------------- dostepnosc (a11y)
+!! Model dostepnosci: plaski zrzut drzewa Box w formacie JSON (jedna linia = jeden wezel). To warstwa danych
+!! pod most AT-SPI / czytnik ekranu; sam most D-Bus nie jest czescia biblioteki. Uzycie:
+!!   let json = a11y_dump(app.wins[0].last)
+fun a11y_role(e: Element) -> Str [
+    if e.role != "" [
+        end e.role
+    ]
+    let k = e.kind
+    if k == "button" [
+        end "button"
+    ]
+    if k == "text" [
+        end "label"
+    ]
+    if k == "text_input" [
+        end "textbox"
+    ]
+    if k == "checkbox" [
+        end "checkbox"
+    ]
+    if k == "toggler" [
+        end "switch"
+    ]
+    if k == "radio" [
+        end "radio"
+    ]
+    if k == "slider" [
+        end "slider"
+    ]
+    if k == "progress" [
+        end "progressbar"
+    ]
+    if k == "pick_list" [
+        end "combobox"
+    ]
+    if k == "tabs" [
+        end "tablist"
+    ]
+    if k == "scrollable" [
+        end "scrollpane"
+    ]
+    if k == "image" [
+        end "image"
+    ]
+    if k == "icon" [
+        end "image"
+    ]
+    if k == "modal" [
+        end "dialog"
+    ]
+    end "group"
+]
+
+fun a11y_label(e: Element) -> Str [
+    if e.label != "" [
+        end e.label
+    ]
+    if e.text != "" [
+        end e.text
+    ]
+    end e.text2
+]
+
+fun a11y_esc(s: Str) -> Str [
+    let o = s_replace(s, "\\", "\\\\")
+    o = s_replace(o, "\"", "\\\"")
+    o = s_replace(o, "\n", "\\n")
+    o = s_replace(o, "\t", "\\t")
+    end o
+]
+
+fun a11y_walk(b: Box, depth: Int, out: List<Str>) [
+    let e = b.el.clone()
+    let line = "{\"role\":\"" + a11y_role(e.clone()) + "\",\"label\":\"" + a11y_esc(a11y_label(e.clone())) + "\",\"x\":" + fmt_float(b.x, 0) + ",\"y\":" + fmt_float(b.y, 0) + ",\"w\":" + fmt_float(b.w, 0) + ",\"h\":" + fmt_float(b.h, 0) + ",\"depth\":" + (depth as Str) + ",\"focusable\":"
+    if e.focusable [
+        line = line + "true}"
+    ] else [
+        line = line + "false}"
+    ]
+    out.push(line)
+    let i = 0
+    while i < b.kids.len() [
+        a11y_walk(b.kids[i].clone(), depth + 1, out)
+        i = i + 1
+    ]
+]
+
+fun a11y_dump(b: Box) -> Str [
+    let lines: List<Str> = []
+    a11y_walk(b, 0, lines)
+    let o = "["
+    let i = 0
+    while i < lines.len() [
+        if i > 0 [
+            o = o + ","
+        ]
+        o = o + "\n  " + lines[i].clone()
+        i = i + 1
+    ]
+    end o + "\n]"
+]
