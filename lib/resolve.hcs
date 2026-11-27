@@ -288,23 +288,23 @@ fun resolve_el(el: Element, c: Ctx, path: Str) -> Element [
         e.id = path
     ]
     let th = c.theme.clone()
-    let base = widget_style(th.clone(), e.kind.clone(), e.class.clone())
-    let css = css_apply(c.sheet.clone(), e.kind.clone(), e.class.clone(), e.id.clone(), "")
-    let st = style_merge(style_merge(base, css), e.st.clone())
+    let base = widget_style(th, e.kind, e.class)
+    let css = css_apply(c.sheet, e.kind, e.class, e.id, "")
+    let st = style_merge(style_merge(base, css), e.st)
     if e.kind == "scrollable" and e.axis == 1 and el.st.h.kind < 0 and css.h.kind < 0 [
         st.h = shrink()
     ]
     e.st = st.clone()
     if e.kind == "image" and e.img < 0 [
-        if s_starts(e.text.clone(), "data:") or s_starts(e.text.clone(), "base64:") [
-            e.img = gui_image_open_b64(s_replace(e.text.clone(), "base64:", ""))
+        if s_starts(e.text, "data:") or s_starts(e.text, "base64:") [
+            e.img = gui_image_open_b64(s_replace(e.text, "base64:", ""))
         ] else [
             e.img = gui_image_open(e.text.clone())
         ]
     ]
-    let hv = css_apply(c.sheet.clone(), e.kind.clone(), e.class.clone(), e.id.clone(), "hover")
-    let pr = css_apply(c.sheet.clone(), e.kind.clone(), e.class.clone(), e.id.clone(), "active")
-    let fo = css_apply(c.sheet.clone(), e.kind.clone(), e.class.clone(), e.id.clone(), "focus")
+    let hv = css_apply(c.sheet, e.kind, e.class, e.id, "hover")
+    let pr = css_apply(c.sheet, e.kind, e.class, e.id, "active")
+    let fo = css_apply(c.sheet, e.kind, e.class, e.id, "focus")
     let amt = 0.07
     if th.dark [
         amt = 0.08
@@ -371,7 +371,7 @@ fun resolve_el(el: Element, c: Ctx, path: Str) -> Element [
         base_idx = e.first
     ]
     while i < e.kids.len() [
-        kids.push(resolve_el(e.kids[i].clone(), c.clone(), path + "." + ((base_idx + i) as Str)))
+        kids.push(resolve_el(e.kids[i].clone(), c, path + "." + ((base_idx + i) as Str)))
         i = i + 1
     ]
     e.kids = kids
