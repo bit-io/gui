@@ -94,7 +94,7 @@ struct TreeNode [
     label: Str,
     depth: Int,
     has_kids: Bool,
-    open: Bool
+    expanded: Bool
 ]
 
 !! Plaska lista wezlow (juz rozwinieta przez aplikacje). Komunikaty: prefix + "toggle:" + id, prefix + "pick:" + id.
@@ -106,7 +106,7 @@ fun tree_view(nodes: List<TreeNode>, selected: Str, prefix: Str) -> Element [
         let mark = " "
         if n.has_kids [
             mark = ">"
-            if n.open [
+            if n.expanded [
                 mark = "v"
             ]
         ]
@@ -126,13 +126,13 @@ fun tree_view(nodes: List<TreeNode>, selected: Str, prefix: Str) -> Element [
 ]
 
 !! ---------------------------------------------------------------- menu
-!! Pasek menu: tytuly jako przyciski; `open` = indeks otwartego menu lub -1. Komunikat prefix + "open:" + i.
-fun menu_bar(titles: List<Str>, open: Int, prefix: Str) -> Element [
+!! Pasek menu: tytuly jako przyciski; `open_idx` = indeks otwartego menu lub -1. Komunikat prefix + "open:" + i.
+fun menu_bar(titles: List<Str>, open_idx: Int, prefix: Str) -> Element [
     let items: List<Element> = []
     let i = 0
     while i < titles.len() [
         let cls = "menu-title"
-        if i == open [
+        if i == open_idx [
             cls = "menu-title active"
         ]
         items.push(button(titles[i].clone()).class(cls).on_press(prefix + "open:" + (i as Str)))
@@ -157,11 +157,11 @@ fun menu_popup(items: List<Str>, prefix: Str) -> Element [
 ]
 
 !! Menu kontekstowe w punkcie (x, y) okna; klik poza nim -> komunikat prefix + "dismiss".
-fun context_menu(items: List<Str>, x: Float, y: Float, open: Bool, prefix: Str) -> Element [
+fun context_menu(items: List<Str>, x: Float, y: Float, is_open: Bool, prefix: Str) -> Element [
     let pop = menu_popup(items, prefix)
     pop.st.ml = x
     pop.st.mt = y
-    let m = modal(pop, open).on_dismiss(prefix + "dismiss")
+    let m = modal(pop, is_open).on_dismiss(prefix + "dismiss")
     m.st.ax = 0
     m.st.ay = 0
     end m
