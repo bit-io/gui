@@ -443,19 +443,19 @@ fun image_tex(tex: Int) -> Element [
     end e
 ]
 
-!! Okno modalne: zawsze obecne w drzewie (zeby dalo sie animowac zanikanie); `open` wlacza scrim, pulapke fokusu
+!! Okno modalne: zawsze obecne w drzewie (zeby dalo sie animowac zanikanie); `is_open` wlacza scrim, pulapke fokusu
 !! i blokade klikniec pod spodem. `.on_dismiss("msg")` - klik poza trescia / Escape / B na padzie.
-fun modal(child: Element, open: Bool) -> Element [
+fun modal(child: Element, is_open: Bool) -> Element [
     let e = el_new("modal")
     e.kids = [child]
-    e.on = open
+    e.on = is_open
     e.trap = true
     end e
 ]
 
 !! Wysuwany panel (menu boczne): side 1 lewa, 2 prawa, 3 gora, 4 dol. Pulapka fokusu, gdy otwarty.
-fun drawer(child: Element, open: Bool, side: Int) -> Element [
-    let e = modal(child, open)
+fun drawer(child: Element, is_open: Bool, side: Int) -> Element [
+    let e = modal(child, is_open)
     e.slide = side
     if side == 1 [
         e.st.ax = 0
