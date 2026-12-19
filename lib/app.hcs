@@ -1325,6 +1325,13 @@ impl App [
             if bi == 0 [
                 self.pointer_down(wi, out)
             ]
+            !! prawy przycisk: komunikat "rclick" (text = id elementu pod kursorem, args = [x, y])
+            if bi == 2 [
+                let rm = self.mk_msg("rclick", wid)
+                rm.text = self.wins[wi].hover.clone()
+                rm.args = [p[xi].clone(), p[xi + 1].clone()]
+                out.push(rm)
+            ]
         ]
         if (kind == "ptr_up" or kind == "touch_up") and p.len() >= 4 [
             self.pointer_up(wi, out)
@@ -1546,6 +1553,16 @@ impl App [
         self.reset_caret()
         let w = self.wins[wi].clone()
         if not w.has_last [
+            end
+        ]
+        !! rozszerzenie dla edytorow: przy wylaczonej nawigacji klawiszami (App.set_key_nav(false)) Tab i Escape
+        !! trafiaja do aplikacji jako komunikat "key" (wczesniej zjadala je nawigacja fokusu / zamykanie modali)
+        if not self.nav_keys and w.focus == "" and (name == "Escape" or name == "Tab") [
+            let km0 = self.mk_msg("key", w.id)
+            km0.text = name.clone()
+            km0.text2 = text.clone()
+            km0.idx = mods
+            out.push(km0)
             end
         ]
         !! HWDE: klawisze nawigacyjne trafiaja tez do aplikacji, gdy fokus ma widget (np. pole szukania launchera)
