@@ -1,0 +1,45 @@
+include <native>
+
+!! ============================================================================
+!! ext.hcs - rozszerzenia biblioteki gui dla aplikacji pisanych w H# (hlib API)
+!! Cienkie, jawnie eksportowane opakowania natywnych funkcji, ktorych wczesniej
+!! nie dalo sie wywolac spoza gui: schowek, zrzut ekranu, piksel, czas, skala.
+!! ============================================================================
+
+!! Schowek systemowy (Wayland: wl_data_device, X11: CLIPBOARD).
+fun clip_get() -> Str [
+    end gui_clip_get()
+]
+
+fun clip_set(text: Str) -> Int [
+    end gui_clip_set(text)
+]
+
+!! Monotoniczny czas w ms od startu programu (kursor, animacje, debounce).
+fun ticks_ms() -> Int [
+    end gui_now_ms()
+]
+
+!! Zmienna srodowiskowa ("" gdy brak).
+fun gui_getenv(name: Str) -> Str [
+    end gui_env(name)
+]
+
+!! Tylko backend headless / X11: zapis zrzutu okna `win` do PNG. 0 = OK, -1 = blad.
+fun shot_png(win: Int, path: Str) -> Int [
+    end gui_screenshot(win, path)
+]
+
+!! Tylko backend headless: piksel okna jako 0xRRGGBBAA, -1 poza oknem.
+fun pixel_at(win: Int, x: Int, y: Int) -> Int [
+    end gui_pixel(win, x, y)
+]
+
+!! Tylko backend headless: skala renderowania (1.0 = 100%).
+fun set_scale(s: Float) -> Int [
+    end gui_set_scale(s)
+]
+
+fun gui_ext_version() -> Str [
+    end "0.1-ext1"
+]
