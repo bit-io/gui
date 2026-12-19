@@ -305,7 +305,20 @@ fun tab_x(b: Box, i: Int) -> Float [
 
 fun text_prefix_w(e: Element, t: Str, n: Int) -> Float [
     let n2 = iclamp(n, 0, slen(t))
-    end gui_text_measure(t.slice(0, n2), e.st.size, e.st.weight, e.st.ls)
+    !! odstep liter / grubosc nieustawione (UNSET) nie moga trafic do pomiaru - dawalo to smieciowe szerokosci
+    let ls = e.st.ls
+    if ls < -1000.0 [
+        ls = 0.0
+    ]
+    let wt = e.st.weight
+    if wt < 0 [
+        wt = 0
+    ]
+    let sz = e.st.size
+    if sz < 1.0 [
+        sz = 14.0
+    ]
+    end gui_text_measure(t.slice(0, n2), sz, wt, ls)
 ]
 
 fun mask_text(t: Str) -> Str [
@@ -431,7 +444,7 @@ impl Ops [
             end
         ]
         let te = ease(t)
-        self.rrect(b.x, b.y, b.w, b.h, 0.0, with_alpha(rgb(0, 0, 0), (175.0 * te) as Int))
+        self.rrect(b.x, b.y, b.w, b.h, 0.0, with_alpha(rgb(0, 0, 0), (175.0 * fclamp(e.vmax, 0.0, 1.0) * te) as Int))
         if b.kids.len() == 0 [
             end
         ]
