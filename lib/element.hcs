@@ -681,6 +681,12 @@ impl Element [
         e.st.weight = 1
         end e
     ]
+    !! Modal: nieprzezroczystosc tla (0.0 - 1.0; domyslnie 1.0 = 175/255). 0.0 = bez przyciemnienia (menu, popupy)
+    pub fun scrim(self, a: Float) -> Element [
+        let e = self.clone()
+        e.vmax = a
+        end e
+    ]
     pub fun letter_spacing(self, v: Float) -> Element [
         let e = self.clone()
         e.st.ls = v
