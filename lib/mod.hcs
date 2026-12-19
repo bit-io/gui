@@ -11,6 +11,7 @@ include <render>
 include <widgets>
 include <app>
 include <shell>
+include <ext>
 
 const GUI_VERSION: Str = "0.1"
 
